@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Venue booking tracker</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  :root{
+    --ink:#1B2A2E;
+    --ink-soft:#4A5C60;
+    --line:#DCE3E1;
+    --bg:#F6F8F7;
+    --panel:#FFFFFF;
+    --teal:#175951;
+    --teal-soft:#E3EEEC;
+    --amber:#C77D2E;
+    --amber-soft:#FBEEDF;
+    --red:#B4483C;
+    --red-soft:#FBEAE8;
+    --slate:#5B6B75;
+    --slate-soft:#EBEEF0;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;
+    background:var(--bg);
+    color:var(--ink);
+    padding:24px 16px 60px;
+  }
+  .wrap{max-width:880px; margin:0 auto;}
+  header{margin-bottom:24px;}
+  h1{font-size:22px; font-weight:600; margin:0 0 4px;}
+  .sub{color:var(--ink-soft); font-size:14px; margin:0;}
+
+  .stats{display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:10px; margin-bottom:20px;}
+  .stat{background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:14px 16px;}
+  .stat .n{font-size:22px; font-weight:600; line-height:1.2;}
+  .stat .l{font-size:12px; color:var(--ink-soft); margin-top:2px;}
+
+  .card{background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:18px 20px; margin-bottom:18px;}
+  .card h2{font-size:15px; font-weight:600; margin:0 0 14px;}
+
+  .grid2{display:grid; grid-template-columns:1fr 1fr; gap:10px;}
+  @media(max-width:520px){.grid2{grid-template-columns:1fr;}}
+
+  label{display:block; font-size:12px; color:var(--ink-soft); margin-bottom:4px;}
+  input, select, textarea{
+    width:100%; padding:9px 10px; border:1px solid var(--line); border-radius:7px;
+    font-size:14px; background:#fff; color:var(--ink); font-family:inherit;
+  }
+  input:focus, select:focus, textarea:focus{outline:2px solid var(--teal); outline-offset:1px;}
+  .field{margin-bottom:12px;}
+
+  button{
+    border:1px solid var(--line); background:#fff; border-radius:7px;
+    padding:9px 16px; font-size:14px; cursor:pointer; color:var(--ink); font-family:inherit;
+  }
+  button:hover{background:var(--slate-soft);}
+  .primary{background:var(--teal); border-color:var(--teal); color:#fff; font-weight:500;}
+  .primary:hover{background:#124842;}
+  .ghost{background:transparent; border-color:transparent; padding:6px 8px;}
+  .ghost:hover{background:var(--slate-soft);}
+
+  .filters{display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px;}
+  .chip{border:1px solid var(--line); background:#fff; border-radius:20px; padding:6px 14px; font-size:13px; cursor:pointer;}
+  .chip.active{background:var(--ink); color:#fff; border-color:var(--ink);}
+
+  .row{
+    display:flex; align-items:center; justify-content:space-between; gap:12px;
+    border:1px solid var(--line); border-radius:10px; padding:12px 14px; margin-bottom:8px; background:#fff;
+  }
+  .row-left{display:flex; align-items:center; gap:12px; min-width:0;}
+  .tag{font-size:11px; font-weight:600; padding:3px 9px; border-radius:6px; white-space:nowrap;}
+  .tag.Wedding{background:#FBEAF0; color:#72243E;}
+  .tag.Meeting{background:#E6F1FB; color:#0C447C;}
+  .tag.Party{background:var(--amber-soft); color:#854F0B;}
+  .tag.Sports{background:#EAF3DE; color:#27500A;}
+
+  .status{font-size:11px; font-weight:600; padding:3px 9px; border-radius:6px; white-space:nowrap;}
+  .status.Inquiry{background:var(--slate-soft); color:var(--slate);}
+  .status.Confirmed{background:var(--teal-soft); color:var(--teal);}
+  .status.Cancelled{background:var(--red-soft); color:var(--red);}
+
+  .meta{font-size:12px; color:var(--ink-soft); margin-top:2px;}
+  .name{font-size:14px; font-weight:500; margin:0;}
+  .row-right{display:flex; align-items:center; gap:4px; flex-shrink:0;}
+
+  select.status-select{width:auto; padding:5px 8px; font-size:12px;}
+  .empty{color:var(--ink-soft); font-size:14px; padding:20px 0; text-align:center;}
+  .save-note{font-size:12px; color:var(--ink-soft); margin-top:8px;}
+
+  .view-toggle{display:flex; gap:6px; margin-bottom:14px;}
+  .view-toggle button{padding:7px 14px;}
+  .view-toggle button.active{background:var(--ink); color:#fff; border-color:var(--ink);}
+
+  .cal-nav{display:flex; align-items:center; justify-content:space-between; margin-bottom:12px;}
+  .cal-nav .label{font-size:15px; font-weight:600;}
+  .cal-grid{display:grid; grid-template-columns:repeat(7,1fr); gap:6px;}
+  .cal-dow{font-size:11px; color:var(--ink-soft); text-align:center; padding-bottom:4px; font-weight:500;}
+  .cal-cell{
+    background:#fff; border:1px solid var(--line); border-radius:8px; min-height:64px;
+    padding:6px; cursor:pointer; display:flex; flex-direction:column; gap:3px;
+  }
+  .cal-cell:hover{border-color:var(--slate);}
+  .cal-cell.empty-cell{background:transparent; border-color:transparent; cursor:default;}
+  .cal-cell.today{border-color:var(--teal); border-width:2px;}
+  .cal-cell.selected{background:var(--teal-soft); border-color:var(--teal);}
+  .cal-daynum{font-size:12px; font-weight:500;}
+  .cal-dots{display:flex; gap:3px; flex-wrap:wrap;}
+  .cal-dot{width:6px; height:6px; border-radius:50%;}
+  .cal-dot.Wedding{background:#D4537E;}
+  .cal-dot.Meeting{background:#378ADD;}
+  .cal-dot.Party{background:#EF9F27;}
+  .cal-dot.Sports{background:#639922;}
+  .date-filter-note{display:flex; align-items:center; justify-content:space-between; margin-bottom:10px; font-size:13px; color:var(--ink-soft);}
+  .config-banner{background:var(--amber-soft); border:1px solid #E8C795; border-radius:10px; padding:12px 16px; margin-bottom:18px; font-size:13px; color:#7A4A0F; display:none;}
+  .config-banner code{background:#fff; padding:1px 5px; border-radius:4px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Venue booking tracker</h1>
+    <p class="sub">Track bookings across your spaces &mdash; weddings, meetings, parties, sports.</p>
+  </header>
+
+  <div class="config-banner" id="config-banner">
+    Not connected to a database yet. Open this file and replace <code>SUPABASE_URL</code> and <code>SUPABASE_ANON_KEY</code> near the top of the script with your own project's values from Supabase &rarr; Project Settings &rarr; API. Until then, changes here won't be saved anywhere.
+  </div>
+
+  <div class="stats" id="stats"></div>
+
+  <div class="card">
+    <h2>New booking</h2>
+    <div class="grid2">
+      <div class="field"><label>Client / event name</label><input id="f-client" placeholder="e.g. Al Rashid wedding"></div>
+      <div class="field"><label>Venue type</label>
+        <select id="f-type">
+          <option>Wedding</option><option>Meeting</option><option>Party</option><option>Sports</option>
+        </select>
+      </div>
+      <div class="field"><label>Date</label><input id="f-date" type="date"></div>
+      <div class="field"><label>Space / hall</label><input id="f-space" placeholder="e.g. Grand hall"></div>
+    </div>
+    <div class="field"><label>Notes (optional)</label><textarea id="f-notes" rows="2" placeholder="Guest count, catering, contact info..."></textarea></div>
+    <button class="primary" id="add-btn">Add booking</button>
+    <p class="save-note" id="save-note"></p>
+  </div>
+
+  <div class="view-toggle" id="view-toggle"></div>
+
+  <div class="filters" id="type-filters"></div>
+  <div class="filters" id="status-filters"></div>
+
+  <div class="card" id="calendar-card" style="display:none;">
+    <div class="cal-nav">
+      <button class="ghost" id="cal-prev" aria-label="Previous month">&larr;</button>
+      <span class="label" id="cal-label"></span>
+      <button class="ghost" id="cal-next" aria-label="Next month">&rarr;</button>
+    </div>
+    <div class="cal-grid" id="cal-grid"></div>
+  </div>
+
+  <div id="date-filter-note" class="date-filter-note" style="display:none;"></div>
+
+  <div id="list"></div>
+</div>
+
+<script>
+// ── Fill in your own Supabase project values here ──────────────────────
+const SUPABASE_URL = 'https://ahrewrzilxufezremqqv.supabase.co';
+const SUPABASE_ANON_KEY = 'sb_publishable_r830n3WkFgFec3tOlMF7vw_PtcJ3pk3';
+// ─────────────────────────────────────────────────────────────────────
+
+const isConfigured = SUPABASE_URL !== 'YOUR_SUPABASE_URL' && SUPABASE_ANON_KEY !== 'YOUR_SUPABASE_ANON_KEY';
+const sb = isConfigured ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+  auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }
+}) : null;
+
+let bookings = [];
+let typeFilter = 'All';
+let statusFilter = 'All';
+let view = 'list';
+let calMonth = new Date();
+calMonth.setDate(1);
+let selectedDate = null;
+
+async function loadData(){
+  if(!isConfigured){
+    document.getElementById('config-banner').style.display = 'block';
+    bookings = [
+      {id:'demo-1', client:'Rahman family reception', type:'Wedding', date:'2026-08-02', space:'Grand hall', status:'Confirmed', notes:''},
+      {id:'demo-2', client:'Prestige quarterly review', type:'Meeting', date:'2026-07-20', space:'Conference room A', status:'Confirmed', notes:''},
+      {id:'demo-3', client:'District 5-a-side final', type:'Sports', date:'2026-07-18', space:'Indoor court', status:'Inquiry', notes:''}
+    ];
+    render();
+    return;
+  }
+  try{
+    const { data, error } = await sb.from('bookings').select('*').order('date');
+    if(error) throw error;
+    bookings = data;
+  } catch(e){
+    bookings = [];
+    setSaveNote("Couldn't load bookings — check your Supabase setup.");
+  }
+  render();
+}
+
+function setSaveNote(msg){
+  const note = document.getElementById('save-note');
+  if(note){ note.textContent = msg; setTimeout(()=>{ if(note) note.textContent=''; }, 6000); }
+}
+
+async function addBooking(booking){
+  if(!isConfigured){ setSaveNote("Demo mode — connect Supabase to save."); return; }
+  try{
+    const { data, error } = await sb.from('bookings').insert([booking]).select();
+    if(error) throw error;
+    bookings.push(data[0]);
+    setSaveNote('Saved.');
+  } catch(e){
+    console.error('addBooking error:', e);
+    setSaveNote("Error: " + (e.message || 'unknown'));
+  }
+}
+
+async function updateStatus(id, status){
+  if(!isConfigured){ setSaveNote("Demo mode — connect Supabase to save."); return; }
+  try{
+    const { error } = await sb.from('bookings').update({status}).eq('id', id);
+    if(error) throw error;
+    setSaveNote('Saved.');
+  } catch(e){
+    console.error('updateStatus error:', e);
+    setSaveNote("Error: " + (e.message || 'unknown'));
+  }
+}
+
+async function deleteBooking(id){
+  if(!isConfigured){ setSaveNote("Demo mode — connect Supabase to save."); return; }
+  try{
+    const { error } = await sb.from('bookings').delete().eq('id', id);
+    if(error) throw error;
+    setSaveNote('Deleted.');
+  } catch(e){
+    console.error('deleteBooking error:', e);
+    setSaveNote("Error: " + (e.message || 'unknown'));
+  }
+}
+
+function render(){
+  const today = new Date().toISOString().slice(0,10);
+  const upcoming = bookings.filter(b=>b.date>=today && b.status!=='Cancelled').length;
+  const confirmed = bookings.filter(b=>b.status==='Confirmed').length;
+  const inquiries = bookings.filter(b=>b.status==='Inquiry').length;
+
+  const stats = document.getElementById('stats');
+  stats.innerHTML = '';
+  [['Total', bookings.length],['Upcoming', upcoming],['Confirmed', confirmed],['Open inquiries', inquiries]].forEach(([l,n])=>{
+    const d = document.createElement('div');
+    d.className = 'stat';
+    d.innerHTML = '<div class="n">'+n+'</div><div class="l">'+l+'</div>';
+    stats.appendChild(d);
+  });
+
+  const vt = document.getElementById('view-toggle');
+  vt.innerHTML = '';
+  [['list','List'],['calendar','Calendar']].forEach(([key,label])=>{
+    const b = document.createElement('button');
+    b.textContent = label;
+    b.className = view===key ? 'active' : '';
+    b.onclick = ()=>{ view=key; render(); };
+    vt.appendChild(b);
+  });
+
+  document.getElementById('calendar-card').style.display = view==='calendar' ? '' : 'none';
+  if(view==='calendar') renderCalendar();
+
+  const dfn = document.getElementById('date-filter-note');
+  if(selectedDate){
+    dfn.style.display = 'flex';
+    dfn.innerHTML = '';
+    const span = document.createElement('span');
+    span.textContent = 'Showing bookings for ' + selectedDate;
+    const clear = document.createElement('button');
+    clear.className = 'ghost';
+    clear.textContent = 'Clear';
+    clear.onclick = ()=>{ selectedDate=null; render(); };
+    dfn.appendChild(span);
+    dfn.appendChild(clear);
+  } else {
+    dfn.style.display = 'none';
+  }
+
+  const tf = document.getElementById('type-filters');
+  tf.innerHTML = '';
+  ['All','Wedding','Meeting','Party','Sports'].forEach(t=>{
+    const b = document.createElement('button');
+    b.className = 'chip' + (typeFilter===t ? ' active' : '');
+    b.textContent = t;
+    b.onclick = ()=>{ typeFilter=t; render(); };
+    tf.appendChild(b);
+  });
+
+  const sf = document.getElementById('status-filters');
+  sf.innerHTML = '';
+  ['All','Inquiry','Confirmed','Cancelled'].forEach(s=>{
+    const b = document.createElement('button');
+    b.className = 'chip' + (statusFilter===s ? ' active' : '');
+    b.textContent = s;
+    b.onclick = ()=>{ statusFilter=s; render(); };
+    sf.appendChild(b);
+  });
+
+  const list = document.getElementById('list');
+  list.innerHTML = '';
+  const shown = bookings
+    .filter(b=> (typeFilter==='All'||b.type===typeFilter) && (statusFilter==='All'||b.status===statusFilter) && (!selectedDate||b.date===selectedDate))
+    .sort((a,b)=>a.date.localeCompare(b.date));
+
+  if(shown.length===0){
+    list.innerHTML = '<p class="empty">No bookings match these filters.</p>';
+    return;
+  }
+
+  shown.forEach(b=>{
+    const row = document.createElement('div');
+    row.className = 'row';
+    row.innerHTML = `
+      <div class="row-left">
+        <span class="tag ${b.type}">${b.type}</span>
+        <div style="min-width:0;">
+          <p class="name">${escapeHtml(b.client)}</p>
+          <p class="meta">${b.date} &middot; ${escapeHtml(b.space)}${b.notes ? ' &middot; '+escapeHtml(b.notes) : ''}</p>
+        </div>
+      </div>
+      <div class="row-right">
+        <select class="status-select" data-id="${b.id}">
+          <option ${b.status==='Inquiry'?'selected':''}>Inquiry</option>
+          <option ${b.status==='Confirmed'?'selected':''}>Confirmed</option>
+          <option ${b.status==='Cancelled'?'selected':''}>Cancelled</option>
+        </select>
+        <button class="ghost del" data-id="${b.id}" aria-label="Delete booking">&times;</button>
+      </div>
+    `;
+    list.appendChild(row);
+  });
+
+  list.querySelectorAll('.status-select').forEach(sel=>{
+    const id = sel.dataset.id;
+    sel.onchange = async ()=>{
+      const b = bookings.find(x=>x.id===id);
+      if(b){ b.status = sel.value; await updateStatus(id, sel.value); render(); }
+    };
+  });
+  list.querySelectorAll('.del').forEach(btn=>{
+    btn.onclick = async ()=>{
+      const id = btn.dataset.id;
+      bookings = bookings.filter(x=>x.id != id);
+      await deleteBooking(id);
+      render();
+    };
+  });
+}
+
+function renderCalendar(){
+  const label = document.getElementById('cal-label');
+  const monthNames = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+  label.textContent = monthNames[calMonth.getMonth()] + ' ' + calMonth.getFullYear();
+
+  const grid = document.getElementById('cal-grid');
+  grid.innerHTML = '';
+  ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].forEach(d=>{
+    const el = document.createElement('div');
+    el.className = 'cal-dow';
+    el.textContent = d;
+    grid.appendChild(el);
+  });
+
+  const year = calMonth.getFullYear();
+  const month = calMonth.getMonth();
+  const firstDow = new Date(year, month, 1).getDay();
+  const daysInMonth = new Date(year, month+1, 0).getDate();
+  const todayStr = new Date().toISOString().slice(0,10);
+
+  for(let i=0;i<firstDow;i++){
+    const el = document.createElement('div');
+    el.className = 'cal-cell empty-cell';
+    grid.appendChild(el);
+  }
+
+  for(let day=1; day<=daysInMonth; day++){
+    const dateStr = year + '-' + String(month+1).padStart(2,'0') + '-' + String(day).padStart(2,'0');
+    const dayBookings = bookings.filter(b=>b.date===dateStr && b.status!=='Cancelled' &&
+      (typeFilter==='All'||b.type===typeFilter) && (statusFilter==='All'||b.status===statusFilter));
+
+    const cell = document.createElement('div');
+    cell.className = 'cal-cell' + (dateStr===todayStr ? ' today' : '') + (dateStr===selectedDate ? ' selected' : '');
+    cell.innerHTML = '<div class="cal-daynum">' + day + '</div><div class="cal-dots"></div>';
+    const dots = cell.querySelector('.cal-dots');
+    dayBookings.slice(0,6).forEach(b=>{
+      const dot = document.createElement('div');
+      dot.className = 'cal-dot ' + b.type;
+      dot.title = b.client;
+      dots.appendChild(dot);
+    });
+    cell.onclick = ()=>{ selectedDate = (selectedDate===dateStr) ? null : dateStr; view='list'; render(); };
+    grid.appendChild(cell);
+  }
+}
+
+document.getElementById('cal-prev').onclick = ()=>{ calMonth.setMonth(calMonth.getMonth()-1); renderCalendar(); };
+document.getElementById('cal-next').onclick = ()=>{ calMonth.setMonth(calMonth.getMonth()+1); renderCalendar(); };
+
+function escapeHtml(str){
+  const d = document.createElement('div');
+  d.textContent = str;
+  return d.innerHTML;
+}
+
+document.getElementById('add-btn').onclick = async ()=>{
+  const client = document.getElementById('f-client').value.trim();
+  const type = document.getElementById('f-type').value;
+  const date = document.getElementById('f-date').value;
+  const space = document.getElementById('f-space').value.trim();
+  const notes = document.getElementById('f-notes').value.trim();
+  if(!client || !date || !space) return;
+  const newBooking = {client, type, date, space, status:'Inquiry', notes};
+  if(isConfigured){
+    await addBooking(newBooking);
+  } else {
+    bookings.push({...newBooking, id:'demo-'+Date.now()});
+    setSaveNote("Demo mode — connect Supabase to save.");
+  }
+  document.getElementById('f-client').value='';
+  document.getElementById('f-date').value='';
+  document.getElementById('f-space').value='';
+  document.getElementById('f-notes').value='';
+  render();
+};
+
+loadData();
+</script>
+</body>
+</html>
